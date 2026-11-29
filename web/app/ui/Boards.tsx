@@ -85,7 +85,7 @@ export function Boards({ me, reloadMe, toast }: { me: Me; reloadMe: () => void; 
 
       <div className="life-hero">
         <h1>人生で作りたいモノ、続けたいコト</h1>
-        <p>次に作りたい物を積み上げて、すぐAIで実現する</p>
+        <p>次に作りたい物を積み上げてAIで速攻実現</p>
       </div>
 
       {!me.github && (

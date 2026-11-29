@@ -12,7 +12,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
       </header>
       <div className="life-hero">
         <h1>人生で作りたいモノ、続けたいコト</h1>
-        <p>次に作りたい物を積み上げて、すぐAIで実現する</p>
+        <p>次に作りたい物を積み上げてAIで速攻実現</p>
       </div>
       <div className="section" style={{ maxWidth: 420, width: "100%", gap: 16, padding: 24 }}>
         <form action={async () => { "use server"; await signIn("google", { redirectTo: to }, { prompt: "select_account" }); }}>

@@ -90,7 +90,7 @@ h1{font-size:15px;margin:0}
 
 /* top: what I want to make, one big card per repository */
 .life-hero{padding:18px 2px 4px}
-.life-hero h1{font-family:var(--f-display);font-weight:400;font-size:clamp(30px,5vw,56px);line-height:1.15;letter-spacing:.01em}
+.life-hero h1{font-family:var(--f-display);font-weight:400;font-size:clamp(24px,4vw,45px);line-height:1.15;letter-spacing:.01em}
 .life-hero p{margin:10px 0 0;color:var(--muted);font-size:15px}
 .life-sec{font-family:var(--f-display);font-weight:400;font-size:20px;margin:12px 0 0}
 .life{display:flex;flex-direction:column;gap:12px}
