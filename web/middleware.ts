@@ -20,4 +20,4 @@ export default auth((req) => {
   return NextResponse.redirect(new URL("/login", req.nextUrl));
 });
 
-export const config = { matcher: ["/((?!_next/|manifest.webmanifest|icon.svg|kban-statusline.sh).*)"] };
+export const config = { matcher: ["/((?!_next/|manifest.webmanifest|icon.svg|icon-192.png|icon-512.png|apple-touch-icon.png|kban-statusline.sh).*)"] };
