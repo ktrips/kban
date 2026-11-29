@@ -15,6 +15,7 @@ import { useClaudeStatus, linked } from "./ClaudeLink";
 import { RepoSettingsSheet } from "./RepoSettings";
 import { HandoffSheet, startHandoff, type HandoffResult } from "./Handoff";
 import { SprintPanel } from "./Sprint";
+import { RepoTodo, type Focus } from "./RepoTodo";
 import { touchDrag } from "./touchDrag";
 import { useRollover } from "./useRollover";
 import { addWeeks, weekLabel, weekOf } from "@/lib/sprint";
@@ -28,11 +29,11 @@ import type { RunState } from "@/lib/github";
 const planning = (c: Card) => !!c.planning && Date.now() / 1000 - c.planning < 20 * 60;
 const planLabel = (c: Card, busy?: string, idle = "AIで進め方を作る") => (busy === "plan" ? "依頼中…" : planning(c) ? "Claude Code が作成中…" : idle);
 type BoardProps = {
-  weekLimit?: number; claude?: ClaudeLimits | null; boardId: string; boardName: string; account?: string; canEdit: boolean; isOwner?: boolean; repo: RepoSettings; repos: RepoSettings[]; cards: Card[];
+  weekLimit?: number; claude?: ClaudeLimits | null; boardId: string; boardName: string; account?: string; focus?: Focus; canEdit: boolean; isOwner?: boolean; repo: RepoSettings; repos: RepoSettings[]; cards: Card[];
   go: (full: string | null) => void; reload: () => Promise<void>; toast: (m: string) => void;
 };
 
-export function RepoBoard({ weekLimit, claude, boardId, boardName, account, canEdit, isOwner, repo, repos, cards: allCards, go, reload, toast }: BoardProps) {
+export function RepoBoard({ weekLimit, claude, boardId, boardName, account, focus = null, canEdit, isOwner, repo, repos, cards: allCards, go, reload, toast }: BoardProps) {
   useRollover(boardId, allCards, canEdit, reload, toast);
   const cards = useMemo(() => allCards.filter((c) => c.repo === repo.full), [allCards, repo.full]);
   const [stage, setStage] = useState<StageId>("backlog");
@@ -217,6 +218,8 @@ export function RepoBoard({ weekLimit, claude, boardId, boardName, account, canE
           <span className="note">{waiting ? `${waiting}件が前提待ち` : act.length > 3 ? "多すぎます。絞りましょう" : "同時に進めるのは3件まで"}</span></div>
         <div className="sum"><span className="lbl">どこまで終わったか</span><span className="big">{rate}<small className="note">%</small></span><StagesBar list={cards} /><span className="note">完了 {by.done.length} / 全 {cards.length} 件</span></div>
       </div>
+
+      <RepoTodo cards={cards} focus={focus} onOpen={(c) => setOpenNo(c.number)} />
 
       <SprintPanel week={week} setWeek={setWeek} all={allCards} repo={repo.full} limit={weekLimit} claude={claude} canEdit={canEdit}
         onOpen={(c) => setOpenNo(c.number)} onRemove={(c) => setSprint(c, "")} onDrop={dropSprint} />

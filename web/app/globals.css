@@ -285,3 +285,15 @@ body.touch-dragging{-webkit-user-select:none;user-select:none}
 .life-stat b{font-size:15px;margin-right:3px;color:var(--text,inherit);font-variant-numeric:tabular-nums}
 .life-stat.zero{opacity:.45}
 .life-stat.hot b{color:var(--c)}
+.todo{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch}
+.todo-box{flex:1 1 320px;min-width:0;background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--s-building);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;scroll-margin-top:12px}
+.todo-box.review{border-left-color:var(--accent)}
+.todo-box.focus{box-shadow:0 0 0 3px var(--accent);animation:todoPulse 1.2s ease-out 2}
+@keyframes todoPulse{from{box-shadow:0 0 0 8px transparent}to{box-shadow:0 0 0 3px var(--accent)}}
+.todo-box h3{margin:0;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.todo-box h3 .num{font-family:var(--f-mono);font-size:18px}
+.todo-row{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:6px 0;border-top:1px solid var(--line);cursor:pointer}
+.todo-main{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.life-repo:not(.add) > .life-stats a.life-stat{pointer-events:auto;position:relative;z-index:2;text-decoration:none;color:inherit;border-radius:8px;padding:0 6px;margin:0 -6px}
+.life-stat.link{border:1px solid var(--line);background:var(--panel)}
+.life-stat.link:hover{border-color:var(--c)}

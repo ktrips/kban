@@ -10,4 +10,6 @@ test("repoStats counts by stage, and this week's finished cards", () => {
     { stage: "verifying", at: at(1) }, { stage: "verifying", at: at(-3) }, { stage: "done", at: at(2) }, { stage: "done", at: at(-10) },
   ], now);
   assert.deepEqual(s, { backlog: 2, running: 2, review: 2, week: 2 });
+  // 定期チェックのずれも要確認に数える(完了したものは除く)
+  assert.equal(repoStats([{ stage: "building", at: at(2), check: true }, { stage: "done", at: at(2), check: true }, { stage: "ready", at: at(2) }], now).review, 1);
 });

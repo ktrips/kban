@@ -19,9 +19,13 @@ const byRecent = <T extends { pushedAt?: string }>(repos: T[]) =>
   [...repos].sort((a, b) => (b.pushedAt ? Date.parse(b.pushedAt) : 0) - (a.pushedAt ? Date.parse(a.pushedAt) : 0));
 
 /** バックログ・実行中・確認待ち・今週の完了。0 は薄く出す */
-function Stats({ s }: { s: ReturnType<typeof repoStats> }) {
-  const item = (label: string, n: number, hot = false) => <span className={`life-stat${n ? "" : " zero"}${hot && n ? " hot" : ""}`}><b>{n}</b>{label}</span>;
-  return <div className="life-stats">{item("バックログ", s.backlog)}{item("実行中", s.running)}{item("要確認", s.review, true)}{item("今週完了", s.week)}</div>;
+function Stats({ s, href }: { s: ReturnType<typeof repoStats>; href: string }) {
+  // 実行中・要確認は、押すとそのリポジトリの画面の該当の欄へ(0 件のときは押せない)
+  const item = (label: string, n: number, hot = false, focus?: string) => {
+    const cls = `life-stat${n ? "" : " zero"}${hot && n ? " hot" : ""}`;
+    return focus && n ? <a className={`${cls} link`} href={`${href}?focus=${focus}`} aria-label={`${label} ${n}件を見る`}><b>{n}</b>{label}</a> : <span className={cls}><b>{n}</b>{label}</span>;
+  };
+  return <div className="life-stats">{item("バックログ", s.backlog)}{item("実行中", s.running, false, "running")}{item("要確認", s.review, true, "review")}{item("今週完了", s.week)}</div>;
 }
 
 /** 「Web」「iOS+Web」の表記。URL がある側だけボタンにする。 */
@@ -65,7 +69,7 @@ export function Boards({ me, reloadMe, toast }: { me: Me; reloadMe: () => void; 
               {r.about
                 ? <p className="life-about">{r.about}</p>
                 : <p className="life-about none">何を作りたいか、何を続けたいかを書きましょう。ボードのリポジトリの「設定」→ アプリの概要</p>}
-              {r.cards && <Stats s={repoStats(r.cards)} />}
+              {r.cards && <Stats s={repoStats(r.cards)} href={`#b/${b.id}/${r.full}`} />}
               <div className="life-foot"><span className="num">{shortFull(r.full, b.account)}</span><Platform repo={r} /></div>
             </article>
           ))}
