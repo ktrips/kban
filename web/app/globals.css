@@ -114,6 +114,7 @@ h1{font-size:15px;margin:0}
 .life-foot a:hover{border-color:var(--c)}
 .life-repo.add{align-items:center;justify-content:center;border-style:dashed;border-top-width:1px;background:transparent;color:var(--muted);min-height:140px}
 @media (max-width:600px){
+  .life-hero h1{font-size:21.6px}
   .life-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .life-repo{min-height:150px;padding:14px 12px 10px;gap:6px;border-radius:12px;border-top-width:4px}
   .life-nm{font-size:22px}
