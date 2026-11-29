@@ -1,9 +1,10 @@
 import { me, bad } from "@/lib/access";
 import { handle } from "@/lib/route";
-import { fillRepoWebUrls, repoPushedAt } from "@/lib/github";
+import { fillRepoWebUrls, listCards, repoPushedAt } from "@/lib/github";
 import { boardsFor, createBoard, githubToken, saveBoard } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
+const statCache = new Map<string, { at: number; cards: { stage: string; at: string }[] }>();
 
 export const GET = () =>
   handle(async () => {
@@ -23,7 +24,20 @@ export const GET = () =>
       const t = b.owner === u.uid ? mine : await githubToken(b.owner);
       if (t) Object.assign(pushed, await repoPushedAt(t, b.repos.map((r) => r.full)));
     }));
-    const view = (b: (typeof own)[number]) => ({ id: b.id, name: b.name, ownerEmail: b.ownerEmail, account: b.account, repos: b.repos.map((r) => ({ full: r.full, name: r.name, about: r.about, target: r.target, url: r.url, appUrl: r.appUrl, hue: r.hue, pushedAt: pushed[r.full] })), members: Object.keys(b.members).length });
+    // リポジトリごとのカードの工程(数を出すため)。GitHub への問い合わせは 60 秒だけ覚えておく
+    const stat: Record<string, { stage: string; at: string }[]> = {};
+    await Promise.all([...own, ...shared].flatMap((b) => b.repos.map(async (r) => {
+      const t = b.owner === u.uid ? mine : await githubToken(b.owner);
+      if (!t) return;
+      const hit = statCache.get(r.full);
+      if (hit && Date.now() - hit.at < 60_000) { stat[r.full] = hit.cards; return; }
+      try {
+        const cards = (await listCards(t, r)).map((c) => ({ stage: c.stage, at: c.updatedAt }));
+        statCache.set(r.full, { at: Date.now(), cards });
+        stat[r.full] = cards;
+      } catch { /* 読めないリポジトリは数を出さない */ }
+    })));
+    const view = (b: (typeof own)[number]) => ({ id: b.id, name: b.name, ownerEmail: b.ownerEmail, account: b.account, repos: b.repos.map((r) => ({ full: r.full, name: r.name, about: r.about, target: r.target, url: r.url, appUrl: r.appUrl, hue: r.hue, pushedAt: pushed[r.full], cards: stat[r.full] })), members: Object.keys(b.members).length });
     return { own: own.map(view), shared: shared.map((b) => ({ ...view(b), role: b.members[u.email] })) };
   });
 
