@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   description: "アイデアから AI 実装・テスト・デプロイ・確認までを回すカンバン",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "Kban Web", statusBarStyle: "default" },
-  icons: { icon: "/icon.svg", apple: "/icon.svg" },
+  icons: { icon: "/icon.svg", apple: "/apple-touch-icon.png" },
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
