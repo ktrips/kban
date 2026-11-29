@@ -15,12 +15,14 @@ import type { ClaudeLimits } from "./limits";
  * unless FIRESTORE_EMULATOR_HOST or GOOGLE_APPLICATION_CREDENTIALS is set.
  */
 export type Role = "editor" | "viewer";
-export type RepoSettings = { full: string; name: string; target: Target; about: string; /** Web アプリの URL */ url?: string; /** iOS アプリ(TestFlight / App Store)の URL */ appUrl?: string };
+export type RepoSettings = { full: string; name: string; target: Target; about: string; /** Web アプリの URL */ url?: string; /** iOS アプリ(TestFlight / App Store)の URL */ appUrl?: string; /** カードの色(色相 0〜359)。なければリポジトリ名から決まる色 */ hue?: number };
 export type Board = {
   id: string;
   name: string;
   owner: string; // uid
   ownerEmail: string;
+  /** このボードに紐づく GitHub アカウント(例: ktrips)。リポジトリはこのアカウントのもの */
+  account?: string;
   repos: RepoSettings[];
   members: Record<string, Role>; // email → role
   /** 月ごとのトークン予算(目安。Claude の契約の上限そのものではなく、自分で決める枠) */
@@ -125,8 +127,9 @@ const norm = (e: string) => e.trim().toLowerCase();
 export async function getBoard(id: string) { return db().get<Board>(`board:${id}`); }
 export async function saveBoard(b: Board) { await db().set(`board:${b.id}`, b); }
 
-export async function createBoard(owner: User, name: string): Promise<Board> {
-  const b: Board = { id: randomBytes(6).toString("base64url"), name, owner: owner.uid, ownerEmail: owner.email, repos: [], members: {}, createdAt: new Date().toISOString() };
+export async function createBoard(owner: User, name?: string): Promise<Board> {
+  const account = owner.github?.login;
+  const b: Board = { id: randomBytes(6).toString("base64url"), name: name || account || "ボード", account, owner: owner.uid, ownerEmail: owner.email, repos: [], members: {}, createdAt: new Date().toISOString() };
   await saveBoard(b);
   await db().sadd(`user:${owner.uid}:boards`, b.id);
   return b;

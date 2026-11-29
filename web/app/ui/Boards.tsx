@@ -7,12 +7,11 @@ import { Sheet } from "./BoardHome";
 import { logout } from "../actions";
 import type { ClaudeLimits } from "@/lib/limits";
 import type { RepoSettings } from "@/lib/store";
+import { hueOf, shortFull } from "@/lib/color";
 
 export type Me = { user: { email: string; name: string }; github: { login: string } | null; limits?: ClaudeLimits | null; limitsLinked?: boolean };
-type BoardItem = { id: string; name: string; ownerEmail: string; repos: (RepoSettings & { pushedAt?: string })[]; members: number; role?: "editor" | "viewer" };
+type BoardItem = { id: string; name: string; ownerEmail: string; account?: string; repos: (RepoSettings & { pushedAt?: string })[]; members: number; role?: "editor" | "viewer" };
 
-/** Same repository, same color, wherever it appears. */
-const hue = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
 
 /** 最近更新(push)のあったリポジトリから先に。時刻が取れないものは元の順のまま最後。 */
 const byRecent = <T extends { pushedAt?: string }>(repos: T[]) =>
@@ -38,7 +37,6 @@ export function Boards({ me, reloadMe, toast }: { me: Me; reloadMe: () => void; 
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim()) return;
     try { const { id } = await api<{ id: string }>("/api/boards", "POST", { name }); location.hash = `b/${id}`; }
     catch (e) { toast((e as Error).message); }
   }
@@ -54,13 +52,13 @@ export function Boards({ me, reloadMe, toast }: { me: Me; reloadMe: () => void; 
       {b.repos.length ? (
         <div className="life-grid">
           {byRecent(b.repos).map((r) => (
-            <article key={r.full} className="life-repo" style={{ ["--h" as string]: hue(r.full) } as React.CSSProperties}>
+            <article key={r.full} className="life-repo" style={{ ["--h" as string]: hueOf(r) } as React.CSSProperties}>
               <a className="life-hit" href={`#b/${b.id}/${r.full}`} aria-label={`${r.name} を開く`} />
               <div className="life-nm">{r.name}</div>
               {r.about
                 ? <p className="life-about">{r.about}</p>
                 : <p className="life-about none">何を作りたいか、何を続けたいかを書きましょう。ボードのリポジトリの「設定」→ アプリの概要</p>}
-              <div className="life-foot"><span className="num">{r.full}</span><Platform repo={r} /></div>
+              <div className="life-foot"><span className="num">{shortFull(r.full, b.account)}</span><Platform repo={r} /></div>
             </article>
           ))}
         </div>
@@ -94,8 +92,8 @@ export function Boards({ me, reloadMe, toast }: { me: Me; reloadMe: () => void; 
       {!list && !err && <p className="note">読み込み中…</p>}
 
       <form className="add" onSubmit={create}>
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="+ 新しいボード(例: 個人アプリ)" aria-label="ボード名" disabled={!me.github} />
-        <button className="btn primary small" type="submit" disabled={!me.github || !name.trim()}>作成</button>
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder={me.github ? `+ 新しいボード(空欄なら ${me.github.login})` : "+ 新しいボード"} aria-label="ボード名" disabled={!me.github} />
+        <button className="btn primary small" type="submit" disabled={!me.github}>{me.github ? `${me.github.login} で作成` : "作成"}</button>
       </form>
 
       {settings && <Settings me={me} toast={toast} onClose={() => setSettings(false)} />}
