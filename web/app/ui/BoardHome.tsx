@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ACTIVE, STAGES, StageId, Card, api, ago, stageName, cssVar, sortStage, blockersOf, progress, StagesBar, tLabel } from "./common";
 import type { RepoSettings, Role } from "@/lib/store";
+import { shortFull } from "@/lib/color";
 import { ClaudeLink } from "./ClaudeLink";
 import { useRollover } from "./useRollover";
 import { BoardAdd, BoardSprint } from "./BoardSprint";
@@ -13,7 +14,7 @@ export { Sheet };
 import type { ClaudeLimits } from "@/lib/limits";
 
 export type BoardData = {
-  board: { id: string; name: string; ownerEmail: string; weekTokens?: number; repos: RepoSettings[]; members?: Record<string, Role> };
+  board: { id: string; name: string; ownerEmail: string; account?: string; weekTokens?: number; repos: RepoSettings[]; members?: Record<string, Role> };
   role: "owner" | Role; canEdit: boolean; cards: Card[]; failed: string[]; limits?: ClaudeLimits | null;
 };
 
@@ -50,7 +51,7 @@ export function BoardHome({ data, go, reload, toast }: { data: BoardData; go: (f
           return (
             <div key={r.full} className="repo" role="button" tabIndex={0} onClick={() => go(r.full)} onKeyDown={(e) => e.key === "Enter" && go(r.full)}>
               <div className="btns" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
-                <div><div className="nm">{r.name}</div><div className="full">{r.about || `${r.full} · ${tLabel(r.target)}`}</div></div>
+                <div><div className="nm">{r.name}</div><div className="full">{r.about || `${shortFull(r.full, board.account)} · ${tLabel(r.target)}`}</div></div>
                 {canEdit && <button className="btn icon" onClick={(e) => { e.stopPropagation(); setSheet({ repo: r.full }); }}>設定</button>}
               </div>
               <div className="counts">

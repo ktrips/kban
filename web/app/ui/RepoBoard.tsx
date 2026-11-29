@@ -5,6 +5,7 @@ import { ACTIVE, STAGES, StageId, Card, api, SI, stageName, cssVar, ordered, sor
 import type { Size } from "@/lib/stages";
 import type { Priority } from "@/lib/ai";
 import type { RepoSettings } from "@/lib/store";
+import { shortFull } from "@/lib/color";
 import { QuickAdd } from "./QuickAdd";
 import { splitIdea, joinIdea, imageCount } from "@/lib/idea";
 import { Shots } from "./Shots";
@@ -27,11 +28,11 @@ import type { RunState } from "@/lib/github";
 const planning = (c: Card) => !!c.planning && Date.now() / 1000 - c.planning < 20 * 60;
 const planLabel = (c: Card, busy?: string, idle = "AIで進め方を作る") => (busy === "plan" ? "依頼中…" : planning(c) ? "Claude Code が作成中…" : idle);
 type BoardProps = {
-  weekLimit?: number; claude?: ClaudeLimits | null; boardId: string; boardName: string; canEdit: boolean; isOwner?: boolean; repo: RepoSettings; repos: RepoSettings[]; cards: Card[];
+  weekLimit?: number; claude?: ClaudeLimits | null; boardId: string; boardName: string; account?: string; canEdit: boolean; isOwner?: boolean; repo: RepoSettings; repos: RepoSettings[]; cards: Card[];
   go: (full: string | null) => void; reload: () => Promise<void>; toast: (m: string) => void;
 };
 
-export function RepoBoard({ weekLimit, claude, boardId, boardName, canEdit, isOwner, repo, repos, cards: allCards, go, reload, toast }: BoardProps) {
+export function RepoBoard({ weekLimit, claude, boardId, boardName, account, canEdit, isOwner, repo, repos, cards: allCards, go, reload, toast }: BoardProps) {
   useRollover(boardId, allCards, canEdit, reload, toast);
   const cards = useMemo(() => allCards.filter((c) => c.repo === repo.full), [allCards, repo.full]);
   const [stage, setStage] = useState<StageId>("backlog");
@@ -190,7 +191,7 @@ export function RepoBoard({ weekLimit, claude, boardId, boardName, canEdit, isOw
             {repos.map((r) => <option key={r.full} value={r.full}>{r.name}</option>)}
           </select>
         </div>
-        <span className="chip mono">{repo.full}</span>
+        <span className="chip mono">{shortFull(repo.full, account)}</span>
         {repo.about && <p className="repo-lead">{repo.about}</p>}
         {!canEdit && <span className="chip">見るだけ</span>}
         <div className="spacer" />

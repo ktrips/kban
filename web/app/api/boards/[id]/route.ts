@@ -19,7 +19,7 @@ export const GET = async (_: Request, { params }: P) => {
     const cards = (await Promise.all(a.board.repos.map((r) => listCards(a.token, r).catch(() => { failed.push(r.full); return []; })))).flat();
     const b = a.board;
     return {
-      board: { id: b.id, name: b.name, ownerEmail: b.ownerEmail, budgetTokens: b.budgetTokens, weekTokens: b.weekTokens, repos: b.repos, members: a.role === "owner" ? b.members : undefined },
+      board: { id: b.id, name: b.name, ownerEmail: b.ownerEmail, account: b.account, budgetTokens: b.budgetTokens, weekTokens: b.weekTokens, repos: b.repos, members: a.role === "owner" ? b.members : undefined },
       role: a.role, canEdit: a.canEdit, cards, failed, limits,
     };
   });

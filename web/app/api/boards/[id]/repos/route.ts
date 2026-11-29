@@ -2,6 +2,7 @@ import { access, bad } from "@/lib/access";
 import { handle, Ctx } from "@/lib/route";
 import { saveBoard } from "@/lib/store";
 import { ensureLabels, gh, homepageUrl } from "@/lib/github";
+import { autoHue, hueOf } from "@/lib/color";
 import type { Target } from "@/lib/stages";
 
 type P = Ctx<{ id: string }>;
@@ -18,7 +19,7 @@ export const POST = async (req: Request, { params }: P) => {
     const [owner, repo] = full.split("/");
     const { data } = await gh(a.token).repos.get({ owner, repo });
     await ensureLabels(a.token, full);
-    a.board.repos.push({ full: data.full_name, name: data.name, target: "web", about: data.description || "", url: homepageUrl(data.homepage) });
+    a.board.repos.push({ full: data.full_name, name: data.name, target: "web", about: data.description || "", url: homepageUrl(data.homepage), hue: autoHue(a.board.repos.map(hueOf)) });
     await saveBoard(a.board);
   });
 };
@@ -28,11 +29,16 @@ export const PATCH = async (req: Request, { params }: P) => {
   const { id } = await params;
   return handle(async () => {
     const a = await access(id, "edit");
-    const { full, name, target, about, url, appUrl } = await req.json();
+    const { full, name, target, about, url, appUrl, hue } = await req.json();
     const r = a.board.repos.find((x) => x.full === full);
     if (!r) throw bad("このボードにないリポジトリです");
     if (name) r.name = String(name).slice(0, 40);
     if (TARGETS.includes(target)) r.target = target;
+    if (hue !== undefined) {
+      const h = Number(hue);
+      if (!Number.isInteger(h) || h < 0 || h > 359) throw bad("色は 0〜359 で指定してください");
+      r.hue = h;
+    }
     if (about !== undefined) r.about = String(about).slice(0, 1000);
     for (const [k, v] of [["url", url], ["appUrl", appUrl]] as const) {
       if (v === undefined) continue;
