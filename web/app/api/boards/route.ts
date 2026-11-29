@@ -17,7 +17,7 @@ export const GET = () =>
         if (t && await fillRepoWebUrls(t, b.repos)) await saveBoard(b);
       }),
     ]);
-    const view = (b: (typeof own)[number]) => ({ id: b.id, name: b.name, ownerEmail: b.ownerEmail, repos: b.repos.map((r) => ({ full: r.full, name: r.name, about: r.about, target: r.target, url: r.url, appUrl: r.appUrl })), members: Object.keys(b.members).length });
+    const view = (b: (typeof own)[number]) => ({ id: b.id, name: b.name, ownerEmail: b.ownerEmail, account: b.account, repos: b.repos.map((r) => ({ full: r.full, name: r.name, about: r.about, target: r.target, url: r.url, appUrl: r.appUrl, hue: r.hue })), members: Object.keys(b.members).length });
     return { own: own.map(view), shared: shared.map((b) => ({ ...view(b), role: b.members[u.email] })) };
   });
 
@@ -26,7 +26,7 @@ export const POST = (req: Request) =>
     const u = await me();
     if (!u.github) throw bad("ボードを作るには GitHub の連携が必要です");
     const { name } = await req.json();
-    if (!String(name || "").trim()) throw bad("ボード名を入れてください");
-    const b = await createBoard(u, String(name).trim().slice(0, 60));
+    // 名前を空にすると GitHub のアカウント名(ktrips など)がボード名になる
+    const b = await createBoard(u, String(name || "").trim().slice(0, 60) || undefined);
     return { id: b.id };
   });

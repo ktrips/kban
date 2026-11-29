@@ -6,6 +6,7 @@ import { QuickAdd } from "./QuickAdd";
 import type { BoardData } from "./BoardHome";
 import { addWeeks, remaining, sprintLoad, weekLabel, weekOf, weekRange } from "@/lib/sprint";
 import { fmtTokens } from "@/lib/usage";
+import { hueOf } from "@/lib/color";
 import { ageText, resetText } from "@/lib/limits";
 
 const dates = (w: string) => {
@@ -26,7 +27,7 @@ export function BoardSprint({ data, reload, toast, onOpen, go }: { go: (full: st
   const [busy, setBusy] = useState("");
 
   const name = (full: string) => board.repos.find((r) => r.full === full)?.name || full;
-  const hue = (full: string) => (Math.max(0, board.repos.findIndex((r) => r.full === full)) * 67 + 200) % 360;
+  const hue = (full: string) => { const r = board.repos.find((x) => x.full === full); return r ? hueOf(r) : 0; };
   const Tag = ({ full }: { full: string }) => (
     <button type="button" className="chip rtag" title={`${name(full)} のページへ`} onClick={(e) => { e.stopPropagation(); go(full); }}
       style={{ background: `hsl(${hue(full)} 55% 45% / .18)`, color: `hsl(${hue(full)} 60% 55%)`, fontWeight: 600, border: 0, cursor: "pointer", font: "inherit" }}>{name(full)}</button>
