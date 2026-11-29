@@ -6,14 +6,14 @@ import { Boards, Me } from "./ui/Boards";
 import { BoardHome, BoardData } from "./ui/BoardHome";
 import { RepoBoard } from "./ui/RepoBoard";
 
-/** Routes (hash): "" boards · "b/<id>" board · "b/<id>/<owner>/<repo>" repository board */
+/** Routes (hash): "" boards · "b/<id>" board · "b/<id>/<owner>/<repo>" repository board · 末尾に "?focus=review|running" でその欄へ */
 function parseHash() {
-  const m = /^b\/([\w-]+)(?:\/([\w.-]+\/[\w.-]+))?$/.exec(decodeURIComponent(location.hash.slice(1)));
-  return { board: m?.[1] || null, repo: m?.[2] || null };
+  const m = /^b\/([\w-]+)(?:\/([\w.-]+\/[\w.-]+))?(?:\?focus=(review|running))?$/.exec(decodeURIComponent(location.hash.slice(1)));
+  return { board: m?.[1] || null, repo: m?.[2] || null, focus: (m?.[3] as "review" | "running" | undefined) || null };
 }
 
 export default function App() {
-  const [route, setRoute] = useState<{ board: string | null; repo: string | null }>({ board: null, repo: null });
+  const [route, setRoute] = useState<{ board: string | null; repo: string | null; focus: "review" | "running" | null }>({ board: null, repo: null, focus: null });
   const [me, setMe] = useState<Me | null>(null);
   const [data, setData] = useState<BoardData | null>(null);
   const [err, setErr] = useState("");
@@ -60,7 +60,7 @@ export default function App() {
   else if (!route.board) body = <Boards me={me} reloadMe={loadMe} toast={toast} />;
   else if (!data) body = err ? <div className="banner">{err} <a href="#">ボード一覧へ</a></div> : <p className="note">読み込み中…</p>;
   else if (route.repo && repo)
-    body = <RepoBoard weekLimit={data.board.weekTokens} claude={data.limits} boardId={data.board.id} boardName={data.board.name} account={data.board.account} canEdit={data.canEdit} isOwner={data.role === "owner"} repo={repo} repos={data.board.repos} cards={data.cards} go={go} reload={loadRepo} toast={toast} />;
+    body = <RepoBoard weekLimit={data.board.weekTokens} claude={data.limits} boardId={data.board.id} boardName={data.board.name} account={data.board.account} focus={route.focus} canEdit={data.canEdit} isOwner={data.role === "owner"} repo={repo} repos={data.board.repos} cards={data.cards} go={go} reload={loadRepo} toast={toast} />;
   else body = <BoardHome data={data} go={go} reload={loadBoard} toast={toast} />;
 
   return (

@@ -4,7 +4,7 @@ import { fillRepoWebUrls, listCards, repoPushedAt } from "@/lib/github";
 import { boardsFor, createBoard, githubToken, saveBoard } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
-const statCache = new Map<string, { at: number; cards: { stage: string; at: string }[] }>();
+const statCache = new Map<string, { at: number; cards: { stage: string; at: string; check?: boolean }[] }>();
 
 export const GET = () =>
   handle(async () => {
@@ -25,14 +25,14 @@ export const GET = () =>
       if (t) Object.assign(pushed, await repoPushedAt(t, b.repos.map((r) => r.full)));
     }));
     // リポジトリごとのカードの工程(数を出すため)。GitHub への問い合わせは 60 秒だけ覚えておく
-    const stat: Record<string, { stage: string; at: string }[]> = {};
+    const stat: Record<string, { stage: string; at: string; check?: boolean }[]> = {};
     await Promise.all([...own, ...shared].flatMap((b) => b.repos.map(async (r) => {
       const t = b.owner === u.uid ? mine : await githubToken(b.owner);
       if (!t) return;
       const hit = statCache.get(r.full);
       if (hit && Date.now() - hit.at < 60_000) { stat[r.full] = hit.cards; return; }
       try {
-        const cards = (await listCards(t, r)).map((c) => ({ stage: c.stage, at: c.updatedAt }));
+        const cards = (await listCards(t, r)).map((c) => ({ stage: c.stage, at: c.updatedAt, check: c.check ? true : undefined }));
         statCache.set(r.full, { at: Date.now(), cards });
         stat[r.full] = cards;
       } catch { /* 読めないリポジトリは数を出さない */ }
