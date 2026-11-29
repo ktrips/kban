@@ -9,11 +9,14 @@ import type { ClaudeLimits } from "@/lib/limits";
 import type { RepoSettings } from "@/lib/store";
 import { repoStats, type StatCard } from "@/lib/stats";
 import { hueOf, shortFull } from "@/lib/color";
-import { HuePicker } from "./HuePicker";
 
 export type Me = { user: { email: string; name: string }; github: { login: string } | null; limits?: ClaudeLimits | null; limitsLinked?: boolean };
-type BoardItem = { id: string; name: string; ownerEmail: string; account?: string; repos: (RepoSettings & { cards?: StatCard[] })[]; members: number; role?: "editor" | "viewer" };
+type BoardItem = { id: string; name: string; ownerEmail: string; account?: string; repos: (RepoSettings & { pushedAt?: string; cards?: StatCard[] })[]; members: number; role?: "editor" | "viewer" };
 
+
+/** 最近更新(push)のあったリポジトリから先に。時刻が取れないものは元の順のまま最後。 */
+const byRecent = <T extends { pushedAt?: string }>(repos: T[]) =>
+  [...repos].sort((a, b) => (b.pushedAt ? Date.parse(b.pushedAt) : 0) - (a.pushedAt ? Date.parse(a.pushedAt) : 0));
 
 /** バックログ・実行中・確認待ち・今週の完了。0 は薄く出す */
 function Stats({ s }: { s: ReturnType<typeof repoStats> }) {
@@ -36,7 +39,6 @@ export function Boards({ me, reloadMe, toast }: { me: Me; reloadMe: () => void; 
   const [name, setName] = useState("");
   const [err, setErr] = useState("");
   const [settings, setSettings] = useState(false);
-  const [paint, setPaint] = useState(""); // 色を選んでいるリポジトリ(boardId/full)
   const load = () => api<{ own: BoardItem[]; shared: BoardItem[] }>("/api/boards").then(setList).catch((e) => setErr(e.message));
   useEffect(() => { load(); }, []);
 
@@ -44,12 +46,6 @@ export function Boards({ me, reloadMe, toast }: { me: Me; reloadMe: () => void; 
     e.preventDefault();
     try { const { id } = await api<{ id: string }>("/api/boards", "POST", { name }); location.hash = `b/${id}`; }
     catch (e) { toast((e as Error).message); }
-  }
-
-  async function setHue(b: BoardItem, full: string, hue: number) {
-    setList((l) => l && { own: l.own.map(paintIn), shared: l.shared.map(paintIn) });
-    function paintIn(x: BoardItem) { return x.id !== b.id ? x : { ...x, repos: x.repos.map((r) => (r.full === full ? { ...r, hue } : r)) }; }
-    try { await api(`/api/boards/${b.id}/repos`, "PATCH", { full, hue }); } catch (e) { toast((e as Error).message); load(); }
   }
 
   const board = (b: BoardItem) => (
@@ -62,15 +58,9 @@ export function Boards({ me, reloadMe, toast }: { me: Me; reloadMe: () => void; 
       </div>
       {b.repos.length ? (
         <div className="life-grid">
-          {b.repos.map((r) => (
+          {byRecent(b.repos).map((r) => (
             <article key={r.full} className="life-repo" style={{ ["--h" as string]: hueOf(r) } as React.CSSProperties}>
               <a className="life-hit" href={`#b/${b.id}/${r.full}`} aria-label={`${r.name} を開く`} />
-              {(!b.role || b.role === "editor") && (
-                <>
-                  <button type="button" className="life-paint" aria-label={`${r.name} の色を選ぶ`} onClick={() => setPaint(paint === `${b.id}/${r.full}` ? "" : `${b.id}/${r.full}`)} />
-                  {paint === `${b.id}/${r.full}` && <div className="life-pal"><HuePicker value={hueOf(r)} onChange={(h) => { setHue(b, r.full, h); setPaint(""); }} /></div>}
-                </>
-              )}
               <div className="life-nm">{r.name}</div>
               {r.about
                 ? <p className="life-about">{r.about}</p>

@@ -1,6 +1,6 @@
 import { me, bad } from "@/lib/access";
 import { handle } from "@/lib/route";
-import { fillRepoWebUrls, listCards } from "@/lib/github";
+import { fillRepoWebUrls, listCards, repoPushedAt } from "@/lib/github";
 import { boardsFor, createBoard, githubToken, saveBoard } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +18,12 @@ export const GET = () =>
         if (t && await fillRepoWebUrls(t, b.repos)) await saveBoard(b);
       }),
     ]);
+    // 最終更新(push)の新しい順に並べるための時刻。GitHub の操作はボード持ち主のトークンで行う。
+    const pushed: Record<string, string> = {};
+    await Promise.all([...own, ...shared].map(async (b) => {
+      const t = b.owner === u.uid ? mine : await githubToken(b.owner);
+      if (t) Object.assign(pushed, await repoPushedAt(t, b.repos.map((r) => r.full)));
+    }));
     // リポジトリごとのカードの工程(数を出すため)。GitHub への問い合わせは 60 秒だけ覚えておく
     const stat: Record<string, { stage: string; at: string }[]> = {};
     await Promise.all([...own, ...shared].flatMap((b) => b.repos.map(async (r) => {
@@ -31,7 +37,7 @@ export const GET = () =>
         stat[r.full] = cards;
       } catch { /* 読めないリポジトリは数を出さない */ }
     })));
-    const view = (b: (typeof own)[number]) => ({ id: b.id, name: b.name, ownerEmail: b.ownerEmail, account: b.account, repos: b.repos.map((r) => ({ full: r.full, name: r.name, about: r.about, target: r.target, url: r.url, appUrl: r.appUrl, hue: r.hue, cards: stat[r.full] })), members: Object.keys(b.members).length });
+    const view = (b: (typeof own)[number]) => ({ id: b.id, name: b.name, ownerEmail: b.ownerEmail, account: b.account, repos: b.repos.map((r) => ({ full: r.full, name: r.name, about: r.about, target: r.target, url: r.url, appUrl: r.appUrl, hue: r.hue, pushedAt: pushed[r.full], cards: stat[r.full] })), members: Object.keys(b.members).length });
     return { own: own.map(view), shared: shared.map((b) => ({ ...view(b), role: b.members[u.email] })) };
   });
 
