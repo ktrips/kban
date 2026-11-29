@@ -288,4 +288,77 @@ async function applyPriorities(ctx, file) {
   core.info(`${items.length} 件に優先順位の提案を書きました`);
 }
 
-module.exports = { recordUsage, linkedIssue, prFromSha, moveFromPr, moveIssue, ORDER, planPrompt, applyPlan, parsePlan, renderPlanBody, prioritizePrompt, applyPriorities, proposalMarker };
+/* ---------------- 定期チェック(kban-check.yml) ----------------
+ * カードの工程と、GitHub 側の事実(PR・マージ・経過時間)を突き合わせ、ずれを Issue の
+ * <!-- kban:check=時刻;種類;メッセージ --> に書く。kban が「要確認」として表示し、新しいずれはコメントでメンションする。
+ * 基準時間は下の定数(実装中 24 時間、確認待ち 3 日、デプロイ 24 時間)。 */
+const HOUR = 3600 * 1000;
+const STALL = { building: 24 * HOUR, verifying: 72 * HOUR, deploying: 24 * HOUR };
+const REMIND_EVERY = 72 * HOUR;
+const STAGE_TEXT = { backlog: "バックログ", ready: "次にやる", building: "AI実装中", testing: "テスト", deploying: "デプロイ", verifying: "確認", done: "完了" };
+
+/** ずれがあれば { kind, message }、なければ null。pr = { state: "open"|"closed", merged, mergedAt(ms) } | null、since = いまの工程になった時刻(ms) */
+function judge({ stage, runner, pr, since, now }) {
+  const idx = ORDER.indexOf(stage);
+  if (pr && pr.merged) {
+    if (idx <= ORDER.indexOf("testing")) return { kind: "behind", message: `PR はマージ済みですが、工程が「${STAGE_TEXT[stage]}」のままです` };
+    if (stage === "deploying" && now - pr.mergedAt > STALL.deploying) return { kind: "deploy", message: "マージから 24 時間以上たっても、デプロイが終わっていません" };
+  }
+  if (pr && pr.state === "closed" && !pr.merged && idx >= ORDER.indexOf("testing") && stage !== "done") {
+    return { kind: "pr-closed", message: "PR がマージされないまま閉じられています" };
+  }
+  if (stage === "building" && !pr && since && now - since > STALL.building) {
+    return { kind: "stalled", message: runner === "local" ? "実装中のまま 24 時間以上、手元の Claude から報告がありません" : "実装中のまま 24 時間以上、PR が作られていません(Actions の実行を確認)" };
+  }
+  if (stage === "verifying" && since && now - since > STALL.verifying) return { kind: "waiting", message: "確認待ちのまま 3 日以上たっています" };
+  return null;
+}
+
+const checkMarker = (ts, f) => `<!-- kban:check=${ts};${f.kind};${String(f.message).replace(/-->/g, "").replace(/\s+/g, " ")} -->`;
+const strip = (body, key) => (body || "").replace(new RegExp(`\\n?<!-- kban:${key}=.*? -->`, "g"), "");
+
+async function checkCards({ github, context, core }, now = Date.now()) {
+  const { owner, repo } = context.repo;
+  const ownerIsUser = !context.payload.repository || (context.payload.repository.owner || {}).type !== "Organization";
+  const issues = (await github.paginate(github.rest.issues.listForRepo, { owner, repo, labels: "kban", state: "open", per_page: 100 })).filter((i) => !i.pull_request);
+  const { data: pulls } = await github.rest.pulls.list({ owner, repo, state: "all", sort: "updated", direction: "desc", per_page: 100 });
+  const prFor = new Map();
+  for (const p of pulls) {
+    const n = linkedIssue(p.body, p.head && p.head.ref);
+    if (n && !prFor.has(n)) prFor.set(n, p);
+  }
+  let found = 0;
+  for (const i of issues) {
+    const names = i.labels.map((l) => (typeof l === "string" ? l : l.name));
+    const stage = ORDER.filter((s) => names.includes(`kban:${s}`)).pop() || "backlog";
+    const p = prFor.get(i.number);
+    const pr = p ? { state: p.state, merged: !!p.merged_at, mergedAt: p.merged_at ? Date.parse(p.merged_at) : 0 } : null;
+    let since = 0;
+    if (["building", "verifying"].includes(stage)) {
+      const evs = await github.paginate(github.rest.issues.listEvents, { owner, repo, issue_number: i.number, per_page: 100 });
+      const last = evs.filter((e) => e.event === "labeled" && e.label && e.label.name === `kban:${stage}`).pop();
+      since = last ? Date.parse(last.created_at) : Date.parse(i.created_at);
+    }
+    const f = judge({ stage, runner: /<!-- kban:runner=local -->/.test(i.body || "") ? "local" : undefined, pr, since, now });
+    const cur = /<!-- kban:check=(\d+);([\w-]+);/.exec(i.body || "");
+    const remindAt = Number((/<!-- kban:remind=(\d+) -->/.exec(i.body || "") || [])[1] || 0) * 1000;
+    if (!f) {
+      if (cur) await github.rest.issues.update({ owner, repo, issue_number: i.number, body: strip(strip(i.body, "check"), "remind") });
+      continue;
+    }
+    found++;
+    const same = cur && cur[2] === f.kind;
+    const remind = !same || now - remindAt > REMIND_EVERY;
+    if (same && !remind) continue; // 変わらず、まだ催促の間隔内: 何も書かない(Issue の更新時刻を動かさない)
+    const ts = same ? cur[1] : Math.floor(now / 1000);
+    let body = strip(strip(i.body, "check"), "remind") + `\n${checkMarker(ts, f)}`;
+    if (remind) body += `\n<!-- kban:remind=${Math.floor(now / 1000)} -->`;
+    await github.rest.issues.update({ owner, repo, issue_number: i.number, body });
+    if (remind) {
+      await github.rest.issues.createComment({ owner, repo, issue_number: i.number, body: `${ownerIsUser ? `@${owner} ` : ""}kban のリマインド: ${f.message}。` });
+    }
+  }
+  core.info(`${issues.length} 件を確認、要確認 ${found} 件`);
+}
+
+module.exports = { judge, checkCards, checkMarker, recordUsage, linkedIssue, prFromSha, moveFromPr, moveIssue, ORDER, planPrompt, applyPlan, parsePlan, renderPlanBody, prioritizePrompt, applyPriorities, proposalMarker };
