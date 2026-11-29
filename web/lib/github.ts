@@ -77,6 +77,25 @@ export async function fillRepoWebUrls(token: string, repos: { full: string; url?
   }
   return changed;
 }
+/** 各リポジトリの最終 push 時刻(ISO)。画面を開くたびに GitHub を叩かないよう 1 分だけ覚える。取れなかったものは含めない。 */
+const pushedCache = new Map<string, { at: number; pushed?: string }>();
+const PUSHED_TTL_MS = 60 * 1000;
+export async function repoPushedAt(token: string, fulls: string[]): Promise<Record<string, string>> {
+  const now = Date.now();
+  const out: Record<string, string> = {};
+  await Promise.all(fulls.map(async (full) => {
+    let c = pushedCache.get(full);
+    if (!c || now - c.at > PUSHED_TTL_MS) {
+      try {
+        const { data } = await gh(token).repos.get(split(full));
+        c = { at: now, pushed: data.pushed_at || undefined };
+        pushedCache.set(full, c);
+      } catch { return; }
+    }
+    if (c.pushed) out[full] = c.pushed;
+  }));
+  return out;
+}
 const labelNames = (labels: (string | { name?: string })[]) =>
   labels.map((l) => (typeof l === "string" ? l : l.name || "")).filter(Boolean);
 
