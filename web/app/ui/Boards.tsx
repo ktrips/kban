@@ -7,12 +7,19 @@ import { Sheet } from "./BoardHome";
 import { logout } from "../actions";
 import type { ClaudeLimits } from "@/lib/limits";
 import type { RepoSettings } from "@/lib/store";
+import { repoStats, type StatCard } from "@/lib/stats";
 import { hueOf, shortFull } from "@/lib/color";
 import { HuePicker } from "./HuePicker";
 
 export type Me = { user: { email: string; name: string }; github: { login: string } | null; limits?: ClaudeLimits | null; limitsLinked?: boolean };
-type BoardItem = { id: string; name: string; ownerEmail: string; account?: string; repos: RepoSettings[]; members: number; role?: "editor" | "viewer" };
+type BoardItem = { id: string; name: string; ownerEmail: string; account?: string; repos: (RepoSettings & { cards?: StatCard[] })[]; members: number; role?: "editor" | "viewer" };
 
+
+/** バックログ・実行中・確認待ち・今週の完了。0 は薄く出す */
+function Stats({ s }: { s: ReturnType<typeof repoStats> }) {
+  const item = (label: string, n: number, hot = false) => <span className={`life-stat${n ? "" : " zero"}${hot && n ? " hot" : ""}`}><b>{n}</b>{label}</span>;
+  return <div className="life-stats">{item("バックログ", s.backlog)}{item("実行中", s.running)}{item("要確認", s.review, true)}{item("今週完了", s.week)}</div>;
+}
 
 /** 「Web」「iOS+Web」の表記。URL がある側だけボタンにする。 */
 function Platform({ repo }: { repo: RepoSettings }) {
@@ -68,6 +75,7 @@ export function Boards({ me, reloadMe, toast }: { me: Me; reloadMe: () => void; 
               {r.about
                 ? <p className="life-about">{r.about}</p>
                 : <p className="life-about none">何を作りたいか、何を続けたいかを書きましょう。ボードのリポジトリの「設定」→ アプリの概要</p>}
+              {r.cards && <Stats s={repoStats(r.cards)} />}
               <div className="life-foot"><span className="num">{shortFull(r.full, b.account)}</span><Platform repo={r} /></div>
             </article>
           ))}
