@@ -35,6 +35,8 @@ export type Card = CardBody & {
   sprint?: string;
   /** 「AIで優先順位」の提案(lib/priority.ts)。採用・取り消しで消す */
   proposal?: string;
+  /** 定期チェック(kban-check.yml)が見つけたずれ "時刻;種類;メッセージ"。lib/check.ts */
+  check?: string;
   createdAt: string;
   updatedAt: string;
 };
@@ -165,6 +167,7 @@ export async function listCards(token: string, repoInfo: RepoSettings): Promise<
         planning: m.planning,
         sprint: m.sprint,
         proposal: m.proposal,
+        check: m.check,
         usage: m.usage,
         url: i.html_url,
         createdAt: i.created_at,

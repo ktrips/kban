@@ -1,0 +1,30 @@
+# kban: 定期チェック。カードの工程と GitHub 側の事実(PR のマージ・経過時間)を突き合わせ、
+# ずれ(実装が止まっている / マージ済みなのに工程が進んでいない / 確認待ちが長い など)を Issue に印として書く。
+# kban のボードが「要確認」として出し、新しいずれは Issue のコメントでメンションする(GitHub の通知で届く)。
+name: kban-check
+
+on:
+  schedule:
+    - cron: "17 */6 * * *" # 6 時間ごと
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+concurrency:
+  group: kban-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const k = require(`${process.env.GITHUB_WORKSPACE}/.github/kban/resolve.js`);
+            await k.checkCards({ github, context, core });

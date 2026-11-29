@@ -10,6 +10,7 @@ if (!existsSync(root)) process.exit(0); // web/ だけの環境ではコミッ�
 
 const FILES = [
   ".github/kban/resolve.js",
+  ".github/workflows/kban-check.yml",
   ".github/workflows/kban-ci.ios.yml",
   ".github/workflows/kban-ci.web.yml",
   ".github/workflows/kban-claude.yml",

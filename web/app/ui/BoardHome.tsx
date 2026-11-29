@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ACTIVE, STAGES, StageId, Card, api, ago, stageName, cssVar, sortStage, blockersOf, progress, StagesBar, tLabel } from "./common";
 import type { RepoSettings, Role } from "@/lib/store";
 import { ClaudeLink } from "./ClaudeLink";
+import { collectFindings } from "@/lib/check";
 import { useRollover } from "./useRollover";
 import { BoardAdd, BoardSprint } from "./BoardSprint";
 import { BoardCardSheet } from "./RepoBoard";
@@ -20,6 +21,7 @@ export type BoardData = {
 /** One board: its repositories with progress, everything in flight across them, and sharing. */
 export function BoardHome({ data, go, reload, toast }: { data: BoardData; go: (full: string | null) => void; reload: () => Promise<void>; toast: (m: string) => void }) {
   const { board, cards, canEdit, role } = data;
+  const findings = collectFindings(cards);
   useRollover(board.id, cards, canEdit, reload, toast);
   const [sheet, setSheet] = useState<null | "pick" | "settings" | { repo: string }>(null);
   const [openCard, setOpenCard] = useState<{ repo: string; number: number } | null>(null);
@@ -39,6 +41,18 @@ export function BoardHome({ data, go, reload, toast }: { data: BoardData; go: (f
       </header>
       {data.failed.length > 0 && <div className="banner">読み込めなかったリポジトリ: {data.failed.join("、")}(GitHub の権限を確認してください)</div>}
 
+      {findings.length > 0 && (
+        <section className="section" aria-label="要確認">
+          <h3>要確認 {findings.length}件 <span className="note">GitHub 側の状況と工程のずれ(6時間ごとに確認)</span></h3>
+          {findings.map((c) => (
+            <button key={c.id} type="button" className="btn ghost" style={{ justifyContent: "flex-start", textAlign: "left", height: "auto", whiteSpace: "normal" }}
+              onClick={() => setOpenCard({ repo: c.repo, number: c.number })}>
+              <b>{board.repos.find((r) => r.full === c.repo)?.name || c.repo}</b>&nbsp;#{c.number} {c.title} — {c.finding.message}
+              <span className="note">&nbsp;({ago(new Date(c.finding.since * 1000).toISOString())})</span>
+            </button>
+          ))}
+        </section>
+      )}
       <BoardAdd data={data} reload={reload} toast={toast} />
       <BoardSprint go={go} data={data} reload={reload} toast={toast} onOpen={(c) => setOpenCard({ repo: c.repo, number: c.number })} />
 
