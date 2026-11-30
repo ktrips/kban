@@ -29,6 +29,12 @@ Ken(GitHub: ktrips)の個人開発用カンバン。日本語 UI。ユーザー�
   「この順番にする」で順番を確定して印を消す(`ai` の `dismiss`)。失敗は `GET .../ai` の最新の実行で知らせる。ワークフローがなければ API キーで従来どおり
 - 差し戻しの文面・フォローアップ抽出はまだサーバーから Claude API(`web/lib/ai.ts`、`KBAN_MODEL`、要 `ANTHROPIC_API_KEY`)
 
+- **定期チェック**: `templates/.github/workflows/kban-check.yml`(6時間ごと)→ `resolve.js checkCards` が、工程と GitHub 側の事実のずれを Issue に `<!-- kban:check=秒;種類;メッセージ -->` で書く。`lib/check.ts` が集め、リポジトリ画面の「いまやること」(RepoTodo.tsx)と「要確認」に出す。新しいずれは Issue でメンション
+- **スタート画面の数**: `lib/stats.ts repoStats` が未着手・実行中・要確認・今週完了を数える。`GET /api/boards` が各リポジトリの `cards` と `pushedAt` を返す
+- **リポジトリの色**: `RepoSettings.hue`(`lib/color.ts`、候補 12 色)。未設定はリポジトリ名のハッシュ。追加時は `autoHue` で既存と離れた色を選ぶ
+- **Web URL の自動取り込み**: `lib/github.ts fillRepoWebUrls` が、ボード読み込み時(編集できる人のみ)に空の `url` を GitHub の `homepage` で埋める。空だった repo は 6 時間再確認しない。判定は `lib/homepage.ts`(http(s) のみ)
+- **ボードの GitHub アカウント**: `Board.account`(作成した人の GitHub login)。名前を空で作るとアカウント名がボード名になる。表示ではボードのアカウントの持ち主(`ktrips/`)を省く(`shortFull`)
+
 ## スプリント(週)
 
 - カードの `<!-- kban:sprint=YYYY-MM-DD -->`(その週の月曜、見ている端末の時刻)。工程とは別の軸。計算は `lib/sprint.ts`(テストあり)
@@ -45,7 +51,7 @@ Ken(GitHub: ktrips)の個人開発用カンバン。日本語 UI。ユーザー�
 - 共有シートは個人トークン(`kbt_…`、`store.ts` にハッシュで保存)を Bearer で `/api/capture` に送る。追加処理は `lib/capture.ts` で Web の追加欄と共通
 - スクリーンショットは `lib/attach.ts` が `kban-attachments` ブランチに commit し、Issue の背景に Markdown 画像で入れる。表示は `/api/boards/.../img/[name]`
 - 画像の読み出しは `lib/image.ts`。Octokit の `mediaType: raw` は charset=utf-8 付きの応答を文字列にして**バイナリを壊す**ので使わない(base64 / blob API)。アップロード時は `sniffImageType` で中身から形式を判定
-- **未検証**: Swift のコードはこの環境(Linux)でビルドしていない。`.github/workflows/ios-build.yml` と実機で確認すること
+- **一部未検証**: Swift のコードはこの環境(Linux)でビルドしていない。CI の `ios-testflight`(実行 #9、2026-11-29)で Archive と TestFlight アップロードまで通ったが、実機での動作は未確認(`ios-build.yml` も含む)
 
 ## 手元の Claude で進める
 
@@ -86,11 +92,13 @@ npm run dev        # .env.local が必要(.env.example 参照)
 できている:
 - web: Google ログイン、GitHub 連携、ボード作成・削除・改名、リポジトリ追加/設定/削除、共有(email + 権限、任意で GitHub コラボレーター招待)、
   リポジトリのボード(バックログ順位、AI 優先順位、AI 進め方、前提・並行可・サイズ、WIP、進捗)、見るだけモード
-- templates: Claude Code 起動、工程自動移動、Web CI、iOS CI、TestFlight
-- テスト・型チェック・ビルドは通る。実際の Google / GitHub / Firebase / Firestore ではまだ動かしていない
+- スタート画面の数・リポジトリの色・Web URL の自動取り込み・ホームのリポジトリカードの Web / iOS ボタン・リポジトリ画面の「いまやること」
+- templates: Claude Code 起動、工程自動移動、Web CI、iOS CI、TestFlight、定期チェック(kban-check)
+- テスト(54 件)・型チェック・ビルドは通る。Firebase App Hosting にデプロイ済み(`main` の push で自動。https://kban--kbanprj.asia-east1.hosted.app)
+- iOS: `ios-testflight` で Archive と TestFlight アップロードまで成功(2026-11-29、実行 #9)
 
 次にやること(優先順):
-1. Firebase App Hosting にデプロイ(https://kban.ktrips.net、設定は `web/apphosting.yaml`・`firebase.json`)して実環境で通しで確認(Google OAuth、GitHub OAuth App、Firestore、ANTHROPIC_API_KEY)
+1. 実環境での通し確認(Google OAuth、GitHub OAuth App、Firestore、ANTHROPIC_API_KEY。デプロイ自体は済み)
 2. kfit / kmap に `scripts/install.sh` を入れ、1件を backlog → done まで通す。`claude-code-action@v1` の入力名を実物で確認
 3. GitHub の 1 リクエストずつのカード更新(setRanks)が遅ければ GraphQL でまとめる
 4. ボード更新は 20 秒ポーリング。必要なら GitHub Webhook → 再読込に変える
