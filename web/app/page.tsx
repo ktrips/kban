@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, Toast, Card } from "./ui/common";
 import { Boards, Me } from "./ui/Boards";
+import { useAlerts } from "./ui/Alerts";
 import { BoardHome, BoardData } from "./ui/BoardHome";
 import { RepoBoard } from "./ui/RepoBoard";
 
@@ -20,6 +21,7 @@ export default function App() {
   const [msg, setMsg] = useState("");
   const toast = useCallback((m: string) => { setMsg(m); setTimeout(() => setMsg(""), 2800); }, []);
 
+  const alerts = useAlerts(!!me); // 画面によらずバッジを更新する
   const loadMe = useCallback(() => { api<Me>("/api/me").then(setMe).catch((e) => setErr(e.message)); }, []);
   useEffect(() => {
     const on = () => setRoute(parseHash());
@@ -57,7 +59,7 @@ export default function App() {
 
   let body: React.ReactNode;
   if (!me) body = <p className="note">{err || "読み込み中…"}</p>;
-  else if (!route.board) body = <Boards me={me} reloadMe={loadMe} toast={toast} />;
+  else if (!route.board) body = <Boards me={me} alerts={alerts} toast={toast} />;
   else if (!data) body = err ? <div className="banner">{err} <a href="#">ボード一覧へ</a></div> : <p className="note">読み込み中…</p>;
   else if (route.repo && repo)
     body = <RepoBoard weekLimit={data.board.weekTokens} claude={data.limits} boardId={data.board.id} boardName={data.board.name} account={data.board.account} focus={route.focus} canEdit={data.canEdit} isOwner={data.role === "owner"} repo={repo} repos={data.board.repos} cards={data.cards} go={go} reload={loadRepo} toast={toast} />;

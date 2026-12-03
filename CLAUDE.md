@@ -30,6 +30,10 @@ Ken(GitHub: ktrips)の個人開発用カンバン。日本語 UI。ユーザー�
 - 差し戻しの文面・フォローアップ抽出はまだサーバーから Claude API(`web/lib/ai.ts`、`KBAN_MODEL`、要 `ANTHROPIC_API_KEY`)
 
 - **定期チェック**: `templates/.github/workflows/kban-check.yml`(6時間ごと)→ `resolve.js checkCards` が、工程と GitHub 側の事実のずれを Issue に `<!-- kban:check=秒;種類;メッセージ -->` で書く。`lib/check.ts` が集め、リポジトリ画面の「いまやること」(RepoTodo.tsx)と「要確認」に出す。新しいずれは Issue でメンション
+- **お知らせとバッジ**: `GET /api/alerts` が、GitHub の連携切れ(`lib/ghstatus.ts`: 復号できない・401・期限切れで更新不可)と、カードの確認待ち・定期チェックのずれ・24時間以内の実行中・3日以内の完了を、いまの状態から毎回作る(`lib/alerts.ts buildAlerts`、保存はしない)。
+ 「既読」だけ `User.dismissed` に覚える(`POST /api/alerts {dismiss|all}`。連携切れは既読にできず、再連携で消える。もう出ない id は GET で整理)。画面は `ui/Alerts.tsx useAlerts` が 1 分ごとに取り、スタート画面に通知カード(`AlertCards`)、数を `navigator.setAppBadge`(ホーム画面の Web アプリ)と iPhone アプリのバッジ(WKWebView の `kbanBadge` メッセージ → `UNUserNotificationCenter.setBadgeCount`)に出す。
+ バッジが更新されるのはアプリ/画面を開いている間だけ(閉じている間はプッシュ通知が要る。未実装)
+- **GitHub トークンの更新**: GitHub App の「ユーザー認可トークンの期限」が有効なら、連携時に `refresh_token` と期限(`User.github.refresh/expiresAt`)も保存し、`store.ts githubToken` が期限の 5 分前に更新する(`lib/ghtoken.ts`)。期限のない OAuth App のトークンでは何もしない
 - **スタート画面の数**: `lib/stats.ts repoStats` が未着手・実行中・要確認・今週完了を数える。`GET /api/boards` が各リポジトリの `cards` と `pushedAt` を返す
 - **リポジトリの色**: `RepoSettings.hue`(`lib/color.ts`、候補 12 色)。未設定はリポジトリ名のハッシュ。追加時は `autoHue` で既存と離れた色を選ぶ
 - **Web URL の自動取り込み**: `lib/github.ts fillRepoWebUrls` が、ボード読み込み時(編集できる人のみ)に空の `url` を GitHub の `homepage` で埋める。空だった repo は 6 時間再確認しない。判定は `lib/homepage.ts`(http(s) のみ)

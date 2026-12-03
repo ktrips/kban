@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "./common";
 import { LimitsSetup } from "./Limits";
 import { Sheet } from "./BoardHome";
+import { AlertCards, type AlertsApi } from "./Alerts";
 import { logout } from "../actions";
 import type { ClaudeLimits } from "@/lib/limits";
 import type { RepoSettings } from "@/lib/store";
@@ -38,7 +39,7 @@ function Platform({ repo }: { repo: RepoSettings }) {
 }
 
 /** Start screen: what I want to make and keep track of, one big card per repository. */
-export function Boards({ me, reloadMe, toast }: { me: Me; reloadMe: () => void; toast: (m: string) => void }) {
+export function Boards({ me, alerts, toast }: { me: Me; alerts: AlertsApi; toast: (m: string) => void }) {
   const [list, setList] = useState<{ own: BoardItem[]; shared: BoardItem[] } | null>(null);
   const [name, setName] = useState("");
   const [err, setErr] = useState("");
@@ -91,6 +92,8 @@ export function Boards({ me, reloadMe, toast }: { me: Me; reloadMe: () => void; 
         <h1>人生で作りたいモノ、続けたいコト</h1>
         <p>次に作りたい物を積み上げてAIで速攻実現</p>
       </div>
+
+      <AlertCards alerts={alerts} />
 
       {!me.github && (
         <div className="banner btns">

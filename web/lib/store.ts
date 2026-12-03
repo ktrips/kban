@@ -3,6 +3,7 @@ import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import type { Target } from "./stages";
 import type { ClaudeLimits } from "./limits";
+import { expiresAtFrom, needsRefresh } from "./ghtoken.ts";
 
 /**
  * Persistent data, in Firestore (collection "kban", one document per key below, encoded with encodeURIComponent).
@@ -33,12 +34,15 @@ export type Board = {
 };
 export type User = {
   uid: string; email: string; name: string;
-  github?: { login: string; token: string };
+  /** token / refresh は seal 済み。expiresAt は期限のあるトークンだけ(GitHub App のユーザー認可トークン) */
+  github?: { login: string; token: string; refresh?: string; expiresAt?: number };
   /** iPhone の共有シート/アプリから投稿するための個人トークン(ハッシュだけ保存)と、前回の投稿先 */
   capture?: { hash: string; last?: { board: string; repo: string } };
   /** 手元の Claude Code のステータスラインが送る使用率(lib/limits.ts)と、その送信用トークンのハッシュ */
   limits?: ClaudeLimits;
   limitsHash?: string;
+  /** 「既読」にしたお知らせの id(lib/alerts.ts)。出なくなったものは整理する */
+  dismissed?: string[];
 };
 
 type KV = {
@@ -116,10 +120,54 @@ export async function ensureUser(uid: string, email: string, name: string) {
   await saveUser(u);
   return u;
 }
+/** 同じユーザーの更新を 1 本にまとめる(refresh_token は使うたびに替わるため、並行して使うと片方が無効になる) */
+const refreshing = new Map<string, Promise<string | null>>();
+async function refreshGithub(uid: string): Promise<string | null> {
+  const running = refreshing.get(uid);
+  if (running) return running;
+  const p = (async () => {
+    try {
+      const u = await getUser(uid);
+      if (!u?.github?.refresh) return null;
+      const r = await fetch("https://github.com/login/oauth/access_token", {
+        method: "POST",
+        headers: { accept: "application/json", "content-type": "application/json" },
+        body: JSON.stringify({
+          client_id: process.env.GITHUB_CLIENT_ID, client_secret: process.env.GITHUB_CLIENT_SECRET,
+          grant_type: "refresh_token", refresh_token: open(u.github.refresh),
+        }),
+      });
+      const j = (await r.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string; expires_in?: number };
+      if (!j.access_token) return null;
+      const fresh = await getUser(uid); // 読み直してから書く(ほかの更新を消さない)
+      if (!fresh?.github) return null;
+      fresh.github = {
+        ...fresh.github,
+        token: seal(j.access_token),
+        refresh: j.refresh_token ? seal(j.refresh_token) : fresh.github.refresh,
+        expiresAt: expiresAtFrom(j.expires_in),
+      };
+      await saveUser(fresh);
+      return j.access_token;
+    } catch {
+      return null;
+    } finally {
+      refreshing.delete(uid);
+    }
+  })();
+  refreshing.set(uid, p);
+  return p;
+}
 export async function githubToken(uid: string) {
   const u = await getUser(uid);
   if (!u?.github) return null;
-  try { return open(u.github.token); } catch { return null; } // AUTH_SECRET を変えると復号できない。連携し直してもらう
+  let access: string;
+  try { access = open(u.github.token); } catch { return null; } // AUTH_SECRET を変えると復号できない。連携し直してもらう
+  if (!needsRefresh(u.github.expiresAt)) return access;
+  const fresh = await refreshGithub(uid);
+  if (fresh) return fresh;
+  // 更新できなくても、まだ期限内なら今のトークンを使う。切れていたら連携し直し
+  return u.github.expiresAt !== undefined && Date.now() < u.github.expiresAt ? access : null;
 }
 
 /* ---------- boards ---------- */

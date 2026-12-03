@@ -1,6 +1,7 @@
 import SwiftUI
 import WebKit
 import AuthenticationServices
+import UserNotifications
 
 @main
 struct KbanApp: App {
@@ -76,6 +77,28 @@ final class Login: NSObject, ObservableObject, ASWebAuthenticationPresentationCo
     }
 }
 
+/// お知らせの数(Web 側が数える)をアプリのアイコンのバッジにする。バッジの許可は、最初に数が届いたときに一度だけ聞く。
+/// 更新されるのはアプリを開いている間(画面は 1 分ごとにお知らせを取り直す)。閉じている間の更新にはプッシュ通知が要る。
+final class BadgeHandler: NSObject, WKScriptMessageHandler {
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let n = (message.body as? NSNumber)?.intValue else { return }
+        let count = max(0, n)
+        let center = UNUserNotificationCenter.current()
+        center.getNotificationSettings { s in
+            switch s.authorizationStatus {
+            case .notDetermined:
+                center.requestAuthorization(options: [.badge]) { granted, _ in
+                    if granted { center.setBadgeCount(count) }
+                }
+            case .denied:
+                break
+            default:
+                center.setBadgeCount(count)
+            }
+        }
+    }
+}
+
 struct WebView: UIViewRepresentable {
     let url: URL
     var onLoginNeeded: () -> Void
@@ -83,7 +106,10 @@ struct WebView: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(onLoginNeeded) }
 
     func makeUIView(context: Context) -> WKWebView {
-        let w = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
+        let config = WKWebViewConfiguration()
+        // Web が window.webkit.messageHandlers.kbanBadge.postMessage(件数) で、お知らせの数を渡してくる → アイコンのバッジ
+        config.userContentController.add(BadgeHandler(), name: "kbanBadge")
+        let w = WKWebView(frame: .zero, configuration: config)
         w.navigationDelegate = context.coordinator
         w.allowsBackForwardNavigationGestures = true
         // 引っ張って更新(カードの進捗や他の人の変更をすぐ見たいとき)

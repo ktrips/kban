@@ -1,10 +1,10 @@
 import { me, bad } from "@/lib/access";
 import { handle } from "@/lib/route";
-import { fillRepoWebUrls, listCards, repoPushedAt } from "@/lib/github";
+import { fillRepoWebUrls, repoPushedAt } from "@/lib/github";
+import { cachedCards } from "@/lib/cardcache";
 import { boardsFor, createBoard, githubToken, saveBoard } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
-const statCache = new Map<string, { at: number; cards: { stage: string; at: string; check?: boolean }[] }>();
 
 export const GET = () =>
   handle(async () => {
@@ -29,12 +29,8 @@ export const GET = () =>
     await Promise.all([...own, ...shared].flatMap((b) => b.repos.map(async (r) => {
       const t = b.owner === u.uid ? mine : await githubToken(b.owner);
       if (!t) return;
-      const hit = statCache.get(r.full);
-      if (hit && Date.now() - hit.at < 60_000) { stat[r.full] = hit.cards; return; }
       try {
-        const cards = (await listCards(t, r)).map((c) => ({ stage: c.stage, at: c.updatedAt, check: c.check ? true : undefined }));
-        statCache.set(r.full, { at: Date.now(), cards });
-        stat[r.full] = cards;
+        stat[r.full] = (await cachedCards(t, r)).map((c) => ({ stage: c.stage, at: c.updatedAt, check: c.check ? true : undefined }));
       } catch { /* 読めないリポジトリは数を出さない */ }
     })));
     const view = (b: (typeof own)[number]) => ({ id: b.id, name: b.name, ownerEmail: b.ownerEmail, account: b.account, repos: b.repos.map((r) => ({ full: r.full, name: r.name, about: r.about, target: r.target, url: r.url, appUrl: r.appUrl, hue: r.hue, pushedAt: pushed[r.full], cards: stat[r.full] })), members: Object.keys(b.members).length });
