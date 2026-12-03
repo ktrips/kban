@@ -254,6 +254,7 @@ export async function updateCard(token: string, full: string, number: number, pa
   if (patch.stage === "building" && !before.includes("claude") && (patch.runner ?? parseMarkers(issue.body).runner) !== "local") {
     await gh(token).issues.addLabels({ owner, repo, issue_number: number, labels: ["claude"] });
   }
+  await forgetCards(full);
 }
 
 /** Renumber a list of issues (top = 1). Only touches issues whose rank changed. */
@@ -279,6 +280,13 @@ export async function requestFix(token: string, full: string, number: number, in
       .filter((l) => !STAGE_IDS.some((s) => l === stageLabel(s)))
       .concat(stageLabel("building")),
   });
+  await forgetCards(full);
+}
+
+/** スタート画面が覚えているカード一覧を捨てる。次の表示で取り直す */
+async function forgetCards(full: string) {
+  const { invalidateCards } = await import("./cardcache.ts");
+  invalidateCards(full);
 }
 
 /* ---------------- Claude Code link (workflows + credential in the app's repo) ---------------- */

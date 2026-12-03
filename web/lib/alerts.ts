@@ -8,15 +8,17 @@ import { parseCheck } from "./check.ts";
  */
 export type AlertCard = { number: number; title: string; stage: string; updatedAt: string; check?: string };
 export type AlertRepo = { boardId: string; boardName: string; full: string; name: string; cards: AlertCard[] };
-export type AlertKind = "github" | "owner-github" | "review" | "check" | "progress" | "done";
+export type AlertKind = "github" | "owner-github" | "review" | "check" | "progress";
 export type Alert = {
   id: string;
   kind: AlertKind;
   /** action: あなたが何かする(再連携・確認)。info: 知らせだけ */
   level: "action" | "info";
   title: string;
+  /** 1行に出す短い場所(例: Fitingo #8) */
+  meta?: string;
   detail: string;
-  /** 押すと開く先(画面内は #b/…、連携は /api/github/connect) */
+  /** 押すと開く先。カードは #b/…?card=番号 で、そのカードの対処画面が開く */
   href?: string;
   label?: string;
   /** 発生・更新の時刻(ISO) */
@@ -37,7 +39,6 @@ export type AlertInput = {
 
 const HOUR = 36e5;
 export const PROGRESS_HOURS = 24;
-export const DONE_DAYS = 3;
 const RUNNING = ["building", "testing", "deploying"];
 const stageName = (s: string) => STAGES.find((x) => x.id === s)?.name || s;
 const repoOf = (id: string) => /^(?:review|check|progress|done):([^#]+)#/.exec(id)?.[1];
@@ -64,25 +65,23 @@ export function buildAlerts(i: AlertInput): { alerts: Alert[]; /** もう出な�
   for (const r of i.repos) {
     if (seen.has(r.full)) continue; // 同じリポジトリが複数のボードにあっても 1 回だけ
     seen.add(r.full);
-    const open = `#b/${r.boardId}/${r.full}`;
+    const open = (n: number, focus: string) => `#b/${r.boardId}/${r.full}?focus=${focus}&card=${n}`;
     for (const c of r.cards) {
       const age = now - Date.parse(c.updatedAt);
-      const where = `${r.name} #${c.number}`;
+      const meta = `${r.name} #${c.number}`;
+      // 完了したカードは出さない。確認を終えると、このお知らせが消えて数が減る
       if (c.stage === "verifying") {
-        all.push({ id: `review:${r.full}#${c.number}`, kind: "review", level: "action", title: c.title, at: c.updatedAt,
-          detail: `${where} · 確認待ちです。動作を見て、OK なら完了、直すなら差し戻し`, href: `${open}?focus=review`, label: "確認する" });
+        all.push({ id: `review:${r.full}#${c.number}`, kind: "review", level: "action", title: c.title, meta, at: c.updatedAt,
+          detail: `${meta} · 確認待ちです。動作を見て、OK なら完了、直すなら差し戻し`, href: open(c.number, "review"), label: "確認する" });
         continue;
       }
       const f = c.stage !== "done" ? parseCheck(c.check) : null;
       if (f) {
-        all.push({ id: `check:${r.full}#${c.number}:${f.since}`, kind: "check", level: "action", title: c.title, at: c.updatedAt,
-          detail: `${where} · ⚠ ${f.message}`, href: `${open}?focus=review`, label: "開く" });
+        all.push({ id: `check:${r.full}#${c.number}:${f.since}`, kind: "check", level: "action", title: c.title, meta, at: c.updatedAt,
+          detail: `${meta} · ⚠ ${f.message}`, href: open(c.number, "review"), label: "開く" });
       } else if (RUNNING.includes(c.stage) && age <= PROGRESS_HOURS * HOUR) {
-        all.push({ id: `progress:${r.full}#${c.number}:${c.stage}`, kind: "progress", level: "info", title: c.title, at: c.updatedAt,
-          detail: `${where} · 「${stageName(c.stage)}」に進みました`, href: `${open}?focus=running`, label: "見る" });
-      } else if (c.stage === "done" && age <= DONE_DAYS * 24 * HOUR) {
-        all.push({ id: `done:${r.full}#${c.number}`, kind: "done", level: "info", title: c.title, at: c.updatedAt,
-          detail: `${where} · 完了しました`, href: open, label: "見る" });
+        all.push({ id: `progress:${r.full}#${c.number}:${c.stage}`, kind: "progress", level: "info", title: c.title, meta, at: c.updatedAt,
+          detail: `${meta} · 「${stageName(c.stage)}」に進みました`, href: open(c.number, "running"), label: "見る" });
       }
     }
   }

@@ -7,14 +7,24 @@ import { useAlerts } from "./ui/Alerts";
 import { BoardHome, BoardData } from "./ui/BoardHome";
 import { RepoBoard } from "./ui/RepoBoard";
 
-/** Routes (hash): "" boards · "b/<id>" board · "b/<id>/<owner>/<repo>" repository board · 末尾に "?focus=review|running" でその欄へ */
-function parseHash() {
-  const m = /^b\/([\w-]+)(?:\/([\w.-]+\/[\w.-]+))?(?:\?focus=(review|running))?$/.exec(decodeURIComponent(location.hash.slice(1)));
-  return { board: m?.[1] || null, repo: m?.[2] || null, focus: (m?.[3] as "review" | "running" | undefined) || null };
+type Route = { board: string | null; repo: string | null; focus: "review" | "running" | null; card: number | null };
+
+/** Routes (hash): "" boards · "b/<id>" board · "b/<id>/<owner>/<repo>" repository board · "?focus=review|running" でその欄へ · "&card=番号" でそのカードを開く */
+function parseHash(): Route {
+  const raw = decodeURIComponent(location.hash.slice(1));
+  const m = /^b\/([\w-]+)(?:\/([\w.-]+\/[\w.-]+))?/.exec(raw);
+  const q = new URLSearchParams(raw.split("?")[1] || "");
+  const focus = q.get("focus");
+  const card = Number(q.get("card"));
+  return {
+    board: m?.[1] || null, repo: m?.[2] || null,
+    focus: focus === "review" || focus === "running" ? focus : null,
+    card: Number.isInteger(card) && card > 0 ? card : null,
+  };
 }
 
 export default function App() {
-  const [route, setRoute] = useState<{ board: string | null; repo: string | null; focus: "review" | "running" | null }>({ board: null, repo: null, focus: null });
+  const [route, setRoute] = useState<Route>({ board: null, repo: null, focus: null, card: null });
   const [me, setMe] = useState<Me | null>(null);
   const [data, setData] = useState<BoardData | null>(null);
   const [err, setErr] = useState("");
@@ -62,7 +72,7 @@ export default function App() {
   else if (!route.board) body = <Boards me={me} alerts={alerts} toast={toast} />;
   else if (!data) body = err ? <div className="banner">{err} <a href="#">ボード一覧へ</a></div> : <p className="note">読み込み中…</p>;
   else if (route.repo && repo)
-    body = <RepoBoard weekLimit={data.board.weekTokens} claude={data.limits} boardId={data.board.id} boardName={data.board.name} account={data.board.account} focus={route.focus} canEdit={data.canEdit} isOwner={data.role === "owner"} repo={repo} repos={data.board.repos} cards={data.cards} go={go} reload={loadRepo} toast={toast} />;
+    body = <RepoBoard weekLimit={data.board.weekTokens} claude={data.limits} boardId={data.board.id} boardName={data.board.name} account={data.board.account} focus={route.focus} card={route.card} canEdit={data.canEdit} isOwner={data.role === "owner"} repo={repo} repos={data.board.repos} cards={data.cards} go={go} reload={loadRepo} onChanged={alerts.reload} toast={toast} />;
   else body = <BoardHome data={data} go={go} reload={loadBoard} toast={toast} />;
 
   return (

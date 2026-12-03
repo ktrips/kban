@@ -5,6 +5,9 @@ import type { RepoSettings } from "./store";
 const cache = new Map<string, { at: number; cards: Card[] }>();
 const TTL = 60_000;
 
+/** カードを更新したリポジトリは、次に表示するとき GitHub から取り直す(お知らせの数がすぐ減るように) */
+export function invalidateCards(full: string) { cache.delete(full); }
+
 export async function cachedCards(token: string, repo: RepoSettings): Promise<Card[]> {
   const hit = cache.get(repo.full);
   if (hit && Date.now() - hit.at < TTL) return hit.cards;

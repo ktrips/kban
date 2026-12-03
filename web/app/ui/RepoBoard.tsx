@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useMemo, useState, useEffect } from "react";
+import { Fragment, useMemo, useState, useEffect, useRef } from "react";
 import { ACTIVE, STAGES, StageId, Card, api, SI, stageName, cssVar, ordered, sortStage, blockersOf, progress, StagesBar } from "./common";
 import type { Size } from "@/lib/stages";
 import type { Priority } from "@/lib/ai";
@@ -29,11 +29,11 @@ import type { RunState } from "@/lib/github";
 const planning = (c: Card) => !!c.planning && Date.now() / 1000 - c.planning < 20 * 60;
 const planLabel = (c: Card, busy?: string, idle = "AIで進め方を作る") => (busy === "plan" ? "依頼中…" : planning(c) ? "Claude Code が作成中…" : idle);
 type BoardProps = {
-  weekLimit?: number; claude?: ClaudeLimits | null; boardId: string; boardName: string; account?: string; focus?: Focus; canEdit: boolean; isOwner?: boolean; repo: RepoSettings; repos: RepoSettings[]; cards: Card[];
-  go: (full: string | null) => void; reload: () => Promise<void>; toast: (m: string) => void;
+  weekLimit?: number; claude?: ClaudeLimits | null; boardId: string; boardName: string; account?: string; focus?: Focus; card?: number | null; canEdit: boolean; isOwner?: boolean; repo: RepoSettings; repos: RepoSettings[]; cards: Card[];
+  go: (full: string | null) => void; reload: () => Promise<void>; onChanged?: () => void; toast: (m: string) => void;
 };
 
-export function RepoBoard({ weekLimit, claude, boardId, boardName, account, focus = null, canEdit, isOwner, repo, repos, cards: allCards, go, reload, toast }: BoardProps) {
+export function RepoBoard({ weekLimit, claude, boardId, boardName, account, focus = null, card = null, canEdit, isOwner, repo, repos, cards: allCards, go, reload, onChanged, toast }: BoardProps) {
   useRollover(boardId, allCards, canEdit, reload, toast);
   const cards = useMemo(() => allCards.filter((c) => c.repo === repo.full), [allCards, repo.full]);
   const [stage, setStage] = useState<StageId>("backlog");
@@ -59,10 +59,16 @@ export function RepoBoard({ weekLimit, claude, boardId, boardName, account, focu
   const next = by.ready[0] || by.backlog[0];
   const rate = cards.length ? Math.round((cards.reduce((a, c) => a + progress(c), 0) / cards.length) * 100) : 0;
   const open = cards.find((c) => c.number === openNo) || null;
+  const opened = useRef<number | null>(null);
+  useEffect(() => {
+    if (!card || opened.current === card || !cards.some((c) => c.number === card)) return;
+    opened.current = card;
+    setOpenNo(card); // お知らせから来たカードは、対処の画面を開いた状態にする
+  }, [card, cards]);
 
   async function run(key: string, label: string, fn: () => Promise<unknown>, done: string) {
     setBusy((b) => ({ ...b, [key]: label }));
-    try { await fn(); await reload(); if (done) toast(done); }
+    try { await fn(); await reload(); onChanged?.(); if (done) toast(done); }
     catch (e) { toast((e as Error).message); }
     finally { setBusy((b) => { const n = { ...b }; delete n[key]; return n; }); }
   }

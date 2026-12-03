@@ -16,19 +16,19 @@ test("GitHub の連携切れは先頭に出て、既読にできない", () => {
   assert.equal(r.alerts.length, 2);
 });
 
-test("確認待ちは要対応、実行中は24時間以内だけ、完了は3日以内だけ", () => {
+test("確認待ちは要対応、実行中は24時間以内だけ。完了は出さない(対処すると数が減る)", () => {
   const r = run([repo([
     { number: 1, title: "確認", stage: "verifying", updatedAt: ago(100) },
     { number: 2, title: "実装中", stage: "testing", updatedAt: ago(2) },
     { number: 3, title: "古い実装中", stage: "building", updatedAt: ago(30) },
-    { number: 4, title: "完了", stage: "done", updatedAt: ago(24) },
-    { number: 5, title: "古い完了", stage: "done", updatedAt: ago(24 * 4) },
+    { number: 4, title: "完了", stage: "done", updatedAt: ago(1) },
     { number: 6, title: "未着手", stage: "backlog", updatedAt: ago(1) },
   ])]);
   assert.deepEqual(r.alerts.map((a) => [a.kind, a.level, a.title]), [
-    ["review", "action", "確認"], ["progress", "info", "実装中"], ["done", "info", "完了"],
+    ["review", "action", "確認"], ["progress", "info", "実装中"],
   ]);
-  assert.equal(r.alerts[0].href, "#b/b1/ktrips/kfit?focus=review");
+  assert.equal(r.alerts[0].href, "#b/b1/ktrips/kfit?focus=review&card=1");
+  assert.equal(r.alerts[0].meta, "kfit #1");
 });
 
 test("定期チェックのずれは要対応(確認待ち・完了したものは別扱い)", () => {

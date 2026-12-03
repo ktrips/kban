@@ -282,17 +282,19 @@ body.touch-dragging{-webkit-user-select:none;user-select:none}
 .huepick{display:flex;flex-wrap:wrap;gap:8px}
 .huepick button{width:26px;height:26px;border-radius:50%;border:2px solid transparent;padding:0;cursor:pointer}
 .huepick button.on{border-color:var(--text,#222);box-shadow:0 0 0 2px var(--panel,#fff) inset}
-/* お知らせ(スタート画面の通知カード) */
-.alerts{display:flex;flex-direction:column;gap:8px;margin:14px 0 4px}
-.alerts-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+/* お知らせ(スタート画面。1行、最大5件) */
+.alerts{display:flex;flex-direction:column;gap:4px;margin:10px 0 2px}
+.alerts-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:2px}
 .alerts-h .life-sec{margin:0}
 .alerts-h .num{font-family:var(--f-mono);font-size:16px;color:var(--accent)}
-.alert{display:flex;gap:10px;justify-content:space-between;align-items:center;background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--s-building);border-radius:12px;padding:10px 12px}
+.alert{display:flex;align-items:center;gap:8px;min-width:0;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--s-building);border-radius:8px;padding:6px 10px;text-decoration:none;color:inherit;font-size:13px;line-height:1.3}
 .alert.action{border-left-color:var(--accent)}
 .alert.bad{border-left-color:var(--bad)}
-.alert-main{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
-.alert .btns{flex:none}
-@media (max-width:600px){.alert{flex-direction:column;align-items:stretch}.alert .btns{justify-content:flex-end}}
+.alert-tag{flex:none;font-size:11px;font-weight:700;color:var(--accent)}
+.alert.info .alert-tag{color:var(--muted);font-weight:500}
+.alert-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.alert-meta{flex:none;max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:12px}
+.alert-more{align-self:flex-start;background:none;border:none;padding:4px 2px;color:var(--accent);cursor:pointer;font-size:13px}
 .life-stats{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted)}
 .life-stat b{font-size:15px;margin-right:3px;color:var(--text,inherit);font-variant-numeric:tabular-nums}
 .life-stat.zero{opacity:.45}
