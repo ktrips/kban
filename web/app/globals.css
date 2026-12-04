@@ -31,6 +31,9 @@ code{font-family:var(--f-mono);font-size:.92em;background:var(--soft);padding:0 
 .wrap{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:14px 40px;max-width:1680px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .logo{font-family:var(--f-display);font-size:28px;letter-spacing:.02em;line-height:1;background:none;border:0;padding:0;cursor:pointer}
+.life-mark{display:flex;align-items:center;gap:10px;min-width:0}
+.life-mark .logo{font-size:22px;flex:none}
+.life-motto{margin:0;display:flex;flex-direction:column;min-width:0;font-family:var(--f-display);font-weight:400;font-size:13px;line-height:1.25;letter-spacing:.01em}
 .logo b{color:var(--accent);font-weight:400}
 .step{font-size:12px;font-weight:700;color:var(--ink)}
 .tagline{font-family:var(--f-display);font-size:14px;letter-spacing:.02em;color:var(--muted);white-space:nowrap}
@@ -92,6 +95,7 @@ h1{font-size:15px;margin:0}
 .life-hero{padding:18px 2px 4px}
 .life-hero h1{font-family:var(--f-display);font-weight:400;font-size:clamp(24px,4vw,45px);line-height:1.15;letter-spacing:.01em}
 .life-hero p{margin:10px 0 0;color:var(--muted);font-size:15px}
+.life-hero p:first-child{margin-top:0}
 .life-sec{font-family:var(--f-display);font-weight:400;font-size:20px;margin:12px 0 0}
 .life{display:flex;flex-direction:column;gap:12px}
 .life-h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;border-bottom:2px solid var(--line);padding-bottom:6px}

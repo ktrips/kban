@@ -82,14 +82,16 @@ export function Boards({ me, alerts, toast }: { me: Me; alerts: AlertsApi; toast
   return (
     <>
       <header>
-        <span className="logo"><b>K</b>ban</span><span className="tagline">Kanban for Life</span>
+        <div className="life-mark">
+          <span className="logo"><b>K</b>ban</span>
+          <h1 className="life-motto"><span>人生で作りたいモノ</span><span>続けたいコト</span></h1>
+        </div>
         <div className="spacer" />
         <Account me={me} onSettings={() => setSettings(true)} />
       </header>
       {err && <div className="banner">{err}</div>}
 
       <div className="life-hero">
-        <h1>人生で作りたいモノ、続けたいコト</h1>
         <p>次に作りたい物を積み上げてAIで速攻実現</p>
       </div>
 
